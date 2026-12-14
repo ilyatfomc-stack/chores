@@ -6,24 +6,16 @@
 <title>Chore board</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  /* layout: one phone-width column, sticky person tabs, big tap rows; each person gets one accent */
-  --bg:#f3f4f1;--surface:#ffffff;--ink:#15202b;--muted:#5b6874;--line:#dde1de;--soft:#e9ece7;
-  --good:#17794a;--bad:#b3261e;--accent:#1d4ed8;--on:#ffffff;
-  --c0:#0f766e;--c1:#c2410c;--c2:#4338ca;--c3:#be123c;
-  --display:'Bricolage Grotesque',system-ui,sans-serif;--body:'DM Sans',system-ui,sans-serif;
-  color-scheme:light;
+  /* layout: one phone-width column, underline person tabs, big tap rows; each person gets one muted accent */
+  --bg:#0f1115;--surface:#171a21;--ink:#e7e9ee;--muted:#8a92a0;--line:#242932;--soft:#242932;
+  --good:#5cc8b8;--bad:#f87171;--accent:#8ab4ff;--on:#0f1115;
+  --c0:#5cc8b8;--c1:#e0a458;--c2:#a5b4fc;--c3:#f28b9b;
+  --display:'Manrope',system-ui,sans-serif;--body:'Manrope',system-ui,sans-serif;
+  color-scheme:dark;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0f1519;--surface:#172028;--ink:#e8eef2;--muted:#9aa8b3;--line:#2a353d;--soft:#22303a;
-  --good:#4ade80;--bad:#f87171;--accent:#8ab4ff;--on:#0b1114;
-  --c0:#2dd4bf;--c1:#fb923c;--c2:#a5b4fc;--c3:#fb7185;color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0f1519;--surface:#172028;--ink:#e8eef2;--muted:#9aa8b3;--line:#2a353d;--soft:#22303a;
-  --good:#4ade80;--bad:#f87171;--accent:#8ab4ff;--on:#0b1114;
-  --c0:#2dd4bf;--c1:#fb923c;--c2:#a5b4fc;--c3:#fb7185;color-scheme:dark}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.4 var(--body)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -96,6 +88,20 @@ input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--accent)}
 .modal{background:var(--surface);color:var(--ink);border-radius:16px;padding:20px;max-width:360px;width:100%}
 .modal h2{margin-bottom:10px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:30;max-width:90%;text-align:center;font-size:.9rem}
+
+h1,h2,.big{letter-spacing:-.01em}
+h1{font-weight:700}
+h2{font-weight:600}
+.tabs{gap:4px;border-bottom:1px solid var(--line);padding:4px 0 0}
+.tab{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted);padding:0 14px;margin-bottom:-1px}
+.tab[aria-selected="true"],.tab.board[aria-selected="true"]{background:transparent;color:var(--ink);border-bottom-color:var(--c,var(--ink))}
+.btn{background:var(--surface)}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.bar{height:6px}
+.check{width:32px;height:32px;border-width:2px;margin:6px}
+.card{border-radius:14px}
+.sndrow{display:flex;gap:8px;align-items:center;margin:10px 0}
+.sndrow select{flex:1}
 </style>
 <div class="wrap" id="app"><p>Loading the board…</p></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -248,14 +254,49 @@ async function boot(){
     if(state.mode!=='db')return;
     const m={};snap.forEach(ch=>{const v=ch.val();if(v&&v.key)m[v.key]=v});state.comps=m;render()},()=>toast('Could not load chores.'))}
 
+
+/* ---------- sounds (per device, made in the browser; Custom 1-3 play 1.mp3 to 3.mp3 from this repo) ---------- */
+const SND={chime:'Soft chime',boing:'Cartoon boing',scratch:'Record scratch',register:'Cash register',airhorn:'Air horn',fanfare:'Fanfare',c1:'Custom 1',c2:'Custom 2',c3:'Custom 3',off:'Off'};
+let actx=null;
+const sndPick=()=>{const p=ls('cb-sound');return SND[p]?p:'chime'};
+const sndVol=()=>{const v=parseFloat(ls('cb-vol'));return isNaN(v)?0.7:Math.max(0,Math.min(1,v))};
+function aCtx(){try{if(!actx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;actx=new C()}if(actx.state==='suspended')actx.resume();return actx}catch(e){return null}}
+function tone(x,type,f0,f1,t0,dur,vol){const o=x.createOscillator(),g=x.createGain();o.type=type;o.frequency.setValueAtTime(f0,t0);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t0+dur);
+  g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+0.015);g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);o.connect(g);g.connect(x.destination);o.start(t0);o.stop(t0+dur+0.02)}
+function noise(x,t0,dur,vol,f0,f1){const n=Math.floor(x.sampleRate*dur),buf=x.createBuffer(1,n,x.sampleRate),d=buf.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+  const s=x.createBufferSource();s.buffer=buf;const f=x.createBiquadFilter();f.type='bandpass';f.Q.value=3;f.frequency.setValueAtTime(f0,t0);f.frequency.exponentialRampToValueAtTime(f1,t0+dur);
+  const g=x.createGain();g.gain.setValueAtTime(vol,t0);g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);s.connect(f);f.connect(g);g.connect(x.destination);s.start(t0)}
+const SYN={
+  chime:(x,t,v)=>{tone(x,'sine',784,0,t,0.35,v*0.5);tone(x,'sine',1175,0,t+0.12,0.5,v*0.5)},
+  boing:(x,t,v)=>{tone(x,'sine',180,520,t,0.12,v*0.7);tone(x,'sine',520,160,t+0.12,0.45,v*0.7)},
+  scratch:(x,t,v)=>{noise(x,t,0.18,v*1.2,3000,500);noise(x,t+0.2,0.22,v*1.2,500,3500)},
+  register:(x,t,v)=>{noise(x,t,0.04,v*0.8,4000,4000);tone(x,'triangle',2093,0,t+0.05,0.5,v*0.5);tone(x,'triangle',2637,0,t+0.18,0.7,v*0.5)},
+  airhorn:(x,t,v)=>{[440,554,659].forEach(f=>tone(x,'sawtooth',f,0,t,0.7,v*0.22))},
+  fanfare:(x,t,v)=>{[523,659,784,1047].forEach((f,k)=>tone(x,'square',f,0,t+k*0.11,k===3?0.5:0.14,v*0.2))},
+  approve:(x,t,v)=>{tone(x,'sine',659,0,t,0.2,v*0.4);tone(x,'sine',988,0,t+0.1,0.35,v*0.4)}};
+function playSound(kind){
+  const p=kind||sndPick();if(p==='off'||!SND[p]&&p!=='approve')return;
+  const vol=sndVol();if(!vol)return;
+  if(/^c[123]$/.test(p)){try{const a=new Audio(p.slice(1)+'.mp3');a.volume=vol;a.play().catch(()=>{})}catch(e){}return}
+  const x=aCtx();if(!x)return;try{SYN[p](x,x.currentTime+0.01,vol)}catch(e){}}
+function soundModal(){
+  const sel=h('select',{'aria-label':'Completion sound'},Object.keys(SND).map(k=>h('option',{value:k},SND[k])));sel.value=sndPick();
+  const vol=h('input',{type:'range',min:'0',max:'1',step:'0.1','aria-label':'Volume'});vol.value=String(sndVol());
+  sel.addEventListener('change',()=>{ls('cb-sound',sel.value);playSound(sel.value)});
+  vol.addEventListener('change',()=>{ls('cb-vol',vol.value);playSound(sel.value)});
+  modal('Sound',[h('p',{class:'d'},'Plays when a chore is checked off on this phone. Each phone keeps its own choice.'),
+    h('div',{class:'sndrow'},sel,btn('Test',()=>playSound(sel.value),'sm')),h('div',{class:'field'},h('label',null,'Volume'),vol),
+    h('p',{class:'d'},'Custom 1, 2 and 3 play the files 1.mp3, 2.mp3 and 3.mp3 from the repo. If a file is missing, nothing plays. iPhone stays quiet while the ring/silent switch is on silent.'),
+    h('div',{class:'btns'},btn('Done',closeModal,'pri'))])}
+
 /* ---------- actions ---------- */
 async function tap(e){
   const st=statusOf(e.key),c=state.comps[e.key];
-  if(state.parent){if(st==='approved')await putComp(Object.assign({},c,{status:'done'}));else await putComp(mk(e,'approved'));return}
+  if(state.parent){if(st==='approved')await putComp(Object.assign({},c,{status:'done'}));else{playSound('approve');await putComp(mk(e,'approved'))}return}
   if(st==='approved'){toast('Already approved');return}
   if(st==='done'){await delComp(e.key);return}
-  await putComp(mk(e,'done'))}
-const setStatus=(e,s)=>putComp(mk(e,s));
+  playSound();await putComp(mk(e,'done'))}
+const setStatus=(e,s)=>{if(s==='approved')playSound('approve');return putComp(mk(e,s))};
 async function hashPin(p){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('cb:'+p));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return'p:'+p}}
 function pinModal(){
   const c=state.cfg;if(!c)return;if(!c.pin){pinCreate();return}
@@ -279,12 +320,12 @@ function pinCreate(){
 
 /* ---------- views ---------- */
 function donut(parts,big,small,label){
-  const R=42,C=2*Math.PI*R;let off=0,arcs='';
+  const R=46,C=2*Math.PI*R;let off=0,arcs='';
   parts.forEach(q=>{const len=Math.max(0,Math.min(1,q.v||0))*C;if(len<=0.01)return;
-    arcs+='<circle cx="60" cy="60" r="'+R+'" fill="none" stroke-width="16" style="stroke:'+q.color+';stroke-opacity:'+(q.op||1)+'" stroke-dasharray="'+len.toFixed(2)+' '+(C-len+1).toFixed(2)+'" stroke-dashoffset="'+(-off).toFixed(2)+'" transform="rotate(-90 60 60)"/>';
+    arcs+='<circle cx="60" cy="60" r="'+R+'" fill="none" stroke-width="8" style="stroke:'+q.color+';stroke-opacity:'+(q.op||1)+'" stroke-dasharray="'+len.toFixed(2)+' '+(C-len+1).toFixed(2)+'" stroke-dashoffset="'+(-off).toFixed(2)+'" transform="rotate(-90 60 60)"/>';
     off+=len});
   const t=document.createElement('template');
-  t.innerHTML='<svg viewBox="0 0 120 120" role="img" class="donut" aria-label="'+label+'"><circle cx="60" cy="60" r="'+R+'" fill="none" stroke-width="16" style="stroke:var(--soft)"/>'+arcs+'<text x="60" y="63" text-anchor="middle" class="dbig">'+big+'</text><text x="60" y="80" text-anchor="middle" class="dsmall">'+small+'</text></svg>';
+  t.innerHTML='<svg viewBox="0 0 120 120" role="img" class="donut" aria-label="'+label+'"><circle cx="60" cy="60" r="'+R+'" fill="none" stroke-width="8" style="stroke:var(--soft)"/>'+arcs+'<text x="60" y="63" text-anchor="middle" class="dbig">'+big+'</text><text x="60" y="80" text-anchor="middle" class="dsmall">'+small+'</text></svg>';
   return t.content.firstChild}
 const bar=(a,p)=>h('div',{class:'bar',role:'presentation'},h('i',{class:'a',style:'width:'+Math.min(100,a)+'%'}),h('i',{class:'p',style:'width:'+Math.max(0,Math.min(100-a,p))+'%'}));
 function row(e,i,showDate){
@@ -333,7 +374,7 @@ function boardView(){
   const out=[];
   if(state.parent&&q.length){
     out.push(h('section',{class:'card'},
-      h('div',{class:'cardhead'},h('h2',null,'Waiting for approval'),btn('Approve all',async()=>{await Promise.all(q.map(x=>putComp(Object.assign({},x,{status:'approved',at:Date.now()}))))},'sm pri')),
+      h('div',{class:'cardhead'},h('h2',null,'Waiting for approval'),btn('Approve all',async()=>{playSound('approve');await Promise.all(q.map(x=>putComp(Object.assign({},x,{status:'approved',at:Date.now()}))))},'sm pri')),
       q.map(x=>{const i=idx(x.boy),e={k:x.chore,date:x.date,boyId:x.boy,key:x.key};
         return h('div',{class:'row',style:'--c:'+col(i)},
           h('div',{class:'grow'},h('div',{class:'t'},c.boys[i].name+': '+cdef(x.chore).name),h('div',{class:'d'},shortDate(x.date)+(x.late?' (late)':''))),
@@ -404,7 +445,7 @@ async function saveSettings(isSetup){
 /* ---------- shell ---------- */
 function header(){
   return h('header',{class:'top'},h('div',null,h('h1',null,'Chore board'),h('div',{class:'d'},niceDate(TODAY))),
-    state.cfg?h('button',{type:'button',class:'btn sm'+(state.parent?' pri':''),onclick:()=>{if(state.parent){state.parent=false;if(state.tab==='settings')state.tab='board';render()}else pinModal()}},state.parent?'Parent mode on':'Parent'):null)}
+    state.cfg?h('div',{class:'acts'},h('button',{type:'button',class:'btn sm','aria-label':'Sound settings',onclick:soundModal},'Sound'),h('button',{type:'button',class:'btn sm'+(state.parent?' pri':''),onclick:()=>{if(state.parent){state.parent=false;if(state.tab==='settings')state.tab='board';render()}else pinModal()}},state.parent?'Parent mode on':'Parent')):null)}
 function tabs(){
   const c=state.cfg,pend=state.parent?queue().length:0;
   const list=c.boys.map((b,i)=>({id:b.id,label:b.name,i:i}));
