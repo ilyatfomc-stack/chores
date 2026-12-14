@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chore board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one phone-width column, sticky person tabs, big tap rows; each person gets one accent */
+  --bg:#f3f4f1;--surface:#ffffff;--ink:#15202b;--muted:#5b6874;--line:#dde1de;--soft:#e9ece7;
+  --good:#17794a;--bad:#b3261e;--accent:#1d4ed8;--on:#ffffff;
+  --c0:#0f766e;--c1:#c2410c;--c2:#4338ca;--c3:#be123c;
+  --display:'Bricolage Grotesque',system-ui,sans-serif;--body:'DM Sans',system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1519;--surface:#172028;--ink:#e8eef2;--muted:#9aa8b3;--line:#2a353d;--soft:#22303a;
+  --good:#4ade80;--bad:#f87171;--accent:#8ab4ff;--on:#0b1114;
+  --c0:#2dd4bf;--c1:#fb923c;--c2:#a5b4fc;--c3:#fb7185;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1519;--surface:#172028;--ink:#e8eef2;--muted:#9aa8b3;--line:#2a353d;--soft:#22303a;
+  --good:#4ade80;--bad:#f87171;--accent:#8ab4ff;--on:#0b1114;
+  --c0:#2dd4bf;--c1:#fb923c;--c2:#a5b4fc;--c3:#fb7185;color-scheme:dark}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.4 var(--body)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+*{box-sizing:border-box}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px 96px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 0 8px}
+h1,h2{font-family:var(--display);margin:0;line-height:1.15;text-wrap:balance}
+h1{font-size:1.65rem}
+h2{font-size:1.15rem}
+.d{color:var(--muted);font-size:.875rem}
+.note{margin:0 0 8px;padding:8px 12px;border-radius:10px;background:var(--soft);color:var(--muted);font-size:.85rem}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:8px 0 12px;position:sticky;top:0;background:var(--bg);z-index:5}
+.tab,.btn{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:600 .95rem var(--body);cursor:pointer;white-space:nowrap}
+.tab[aria-selected="true"]{background:var(--c,var(--ink));color:var(--on);border-color:transparent}
+.tab.board[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+.btn{border-radius:12px}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:transparent}
+.btn.sm{min-height:36px;padding:0 12px;font-size:.85rem}
+.btn.danger{color:var(--bad)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.cardhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}
+.sum{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+.bar{height:10px;border-radius:99px;background:var(--soft);display:flex;overflow:hidden}
+.bar i{display:block;height:100%}
+.bar .a{background:var(--c,var(--accent))}
+.bar .p{background:var(--c,var(--accent));opacity:.4}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.grow{flex:1;min-width:0}
+.t{font-weight:600}
+.check{width:44px;height:44px;flex:none;border-radius:50%;border:2.5px solid var(--c);background:transparent;display:grid;place-items:center;color:var(--c);cursor:pointer;padding:0}
+.row.done .check{border-style:dashed}
+.row.approved .check{background:var(--c);color:var(--on)}
+.row.redo .d{color:var(--bad)}
+.pts{font-weight:700;color:var(--c);font-variant-numeric:tabular-nums}
+.acts{display:flex;gap:6px}
+.big{font:700 2rem/1 var(--display);font-variant-numeric:tabular-nums}
+.stat{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:4px 0 8px}
+.reward{margin:10px 0 0;font-size:.9rem}
+.reward b{color:var(--good)}
+.person{padding:12px 0;border-top:1px solid var(--line)}
+.person:first-of-type{border-top:0}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
+.field label,.lbl{font-weight:600;font-size:.9rem}
+input,select{width:100%;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font:inherit}
+input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--accent)}
+.inline{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.crow{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.crow input[type=number]{width:72px}
+.pin{-webkit-text-security:disc;text-security:disc;letter-spacing:.3em;text-align:center;font-size:1.3rem}
+.cust{padding:10px 0;border-top:1px solid var(--line)}
+.days{display:flex;flex-wrap:wrap;gap:6px 10px;margin:8px 0}
+.day{display:flex;align-items:center;gap:4px;font-size:.85rem}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.quick{margin-top:12px}
+.donuts{display:flex;gap:8px;justify-content:space-between}
+.dn{margin:0;flex:1 1 0;min-width:0;text-align:center}
+.dn figcaption{font-size:.8rem;color:var(--muted);margin-top:2px}
+.donut{width:100%;max-width:110px;height:auto}
+.dbig{font:700 22px var(--display);fill:var(--ink)}
+.dsmall{font:500 11px var(--body);fill:var(--muted)}
+.legend{margin:10px 0 0}
+.btns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.err{color:var(--bad);margin:6px 0 0;min-height:1.2em;font-size:.9rem}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;z-index:20}
+.modal{background:var(--surface);color:var(--ink);border-radius:16px;padding:20px;max-width:360px;width:100%}
+.modal h2{margin-bottom:10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:30;max-width:90%;text-align:center;font-size:.9rem}
+</style>
+<div class="wrap" id="app"><p>Loading the board…</p></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* Firebase connection for the family-chores project */
+const FB_CONFIG={
+  databaseURL:"https://family-chores-6d686-default-rtdb.firebaseio.com",
+  projectId:"family-chores-6d686"
+};
+
+(function(){
+'use strict';
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const T={
+  dishes:{name:'Do the dishes',label:'Dishes (take turns each day)',detail:()=>'Load or unload the dishwasher and wipe the counters'},
+  trashOut:{name:'Take the trash out',label:'Trash out (take turns each week)',detail:c=>'Bins to the curb tonight. Pickup is '+DAYS[c.pickupDay]},
+  cansIn:{name:'Bring the trash cans in',label:'Trash cans in (take turns each week)',detail:()=>'Cans back by the house before dark'},
+  laundry:{name:'Do your laundry',label:'Laundry (each person, own day)',detail:()=>'Wash, dry, fold and put it away'},
+  room:{name:'Clean your room',label:'Room (each person, every day)',detail:()=>'Bed made, floor clear, dishes and trash out'}
+};
+const ALL=[1,2,3,4,5,6,0];
+const SUGG=[
+  {name:'Vacuum the living room',pts:4,days:[6],who:'rotate'},
+  {name:'Walk or feed the dog',pts:2,days:ALL,who:'rotate'},
+  {name:'Mow the front yard',pts:6,days:[0],who:'rotate'},
+  {name:'Clean the bathroom counters and toilet',pts:4,days:[5],who:'rotate'},
+  {name:'Take out the recycling',pts:2,days:[3],who:'rotate'},
+  {name:'Unload groceries from the car',pts:1,days:[6],who:'each'},
+  {name:'Wash the car',pts:5,days:[6],who:'rotate'},
+  {name:'Sweep or mop the kitchen floor',pts:3,days:[4],who:'rotate'},
+  {name:'Clear and wipe the dinner table',pts:2,days:ALL,who:'rotate'},
+  {name:'Fold and put away the family laundry',pts:3,days:[0],who:'rotate'}];
+const SAVEFAIL='Could not save. Check your internet connection and try again.';
+const $=s=>document.querySelector(s);
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+const state={cfg:null,cfgReady:false,comps:{},tab:ls('cb-tab'),parent:false,mode:'wait',db:null,note:'',draft:null};
+
+/* ---------- tiny DOM helpers ---------- */
+function add(e,k){if(k==null||k===false)return;if(Array.isArray(k))k.forEach(x=>add(e,x));else e.appendChild(k.nodeType?k:document.createTextNode(String(k)))}
+function h(tag,props){
+  const e=document.createElement(tag);
+  if(props)Object.keys(props).forEach(k=>{const v=props[k];if(v==null||v===false)return;
+    if(k==='class')e.className=v;
+    else if(k==='style')e.style.cssText=v;
+    else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),v);
+    else if(k==='value')e.value=v;
+    else if(k==='checked')e.checked=true;
+    else e.setAttribute(k,v===true?'':v)});
+  for(let i=2;i<arguments.length;i++)add(e,arguments[i]);
+  return e}
+const btn=(label,fn,cls)=>h('button',{type:'button',class:'btn '+(cls||''),onclick:fn},label);
+function icon(){const t=document.createElement('template');
+  t.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  return t.content.firstChild}
+let toastEl=null,toastT=0;
+function toast(msg){if(toastEl)toastEl.remove();toastEl=h('div',{class:'toast',role:'status'},msg);document.body.appendChild(toastEl);clearTimeout(toastT);toastT=setTimeout(()=>{if(toastEl){toastEl.remove();toastEl=null}},4000)}
+let modalEl=null;
+function closeModal(){if(modalEl){modalEl.remove();modalEl=null}}
+function modal(title,kids){closeModal();
+  modalEl=h('div',{class:'scrim',onclick:e=>{if(e.target===modalEl)closeModal()}},
+    h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':title},h('h2',null,title),kids));
+  document.body.appendChild(modalEl)}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+
+/* ---------- dates (local calendar days as YYYY-MM-DD) ---------- */
+const p2=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+let TODAY=ymd(new Date());
+function dayNum(s){const a=s.split('-').map(Number);return Math.round(Date.UTC(a[0],a[1]-1,a[2])/864e5)}
+function addDays(s,n){return new Date((dayNum(s)+n)*864e5).toISOString().slice(0,10)}
+const dow=s=>new Date(dayNum(s)*864e5).getUTCDay();
+const weekIdx=s=>Math.floor((dayNum(s)+3)/7);
+const weekStart=s=>addDays(s,-((dow(s)+6)%7));
+const fmt=(s,o)=>new Date(dayNum(s)*864e5).toLocaleDateString('en-US',Object.assign({timeZone:'UTC'},o));
+const niceDate=s=>fmt(s,{weekday:'long',month:'long',day:'numeric'});
+const shortDate=s=>fmt(s,{weekday:'short',month:'short',day:'numeric'});
+
+/* ---------- schedule ---------- */
+function defaultCfg(){return{v:1,boys:[{id:'b1',name:''},{id:'b2',name:''}],pickupDay:2,laundryDay:6,goal:28,reward:'Extra weekend screen time',pin:'',custom:[],
+  chores:{dishes:{on:true,pts:3},trashOut:{on:true,pts:3},cansIn:{on:true,pts:2},laundry:{on:true,pts:5},room:{on:true,pts:2}}}}
+function due(date){
+  const c=state.cfg,n=c.boys.length,out=[],dn=dayNum(date),d=dow(date),tm=addDays(date,1);
+  const on=k=>c.chores[k]&&c.chores[k].on;
+  if(on('dishes'))out.push({k:'dishes',b:dn%n});
+  if(on('trashOut')&&dow(tm)===c.pickupDay)out.push({k:'trashOut',b:weekIdx(tm)%n});
+  if(on('cansIn')&&d===c.pickupDay)out.push({k:'cansIn',b:(weekIdx(date)+1)%n});
+  c.boys.forEach((_,i)=>{
+    if(on('laundry')&&(c.laundryDay+i)%7===d)out.push({k:'laundry',b:i});
+    if(on('room'))out.push({k:'room',b:i})});
+  (c.custom||[]).forEach(x=>{
+    const ds=(x.days||[]).slice().sort((a,b)=>a-b);if(ds.indexOf(d)<0)return;
+    const k='x_'+x.id;
+    if(x.who==='each')c.boys.forEach((_,i)=>out.push({k:k,b:i}));
+    else if(x.who==='rotate')out.push({k:k,b:(Math.floor(dn/7)*ds.length+ds.indexOf(d))%n});
+    else{const i=c.boys.findIndex(b=>b.id===x.who);if(i>=0)out.push({k:k,b:i})}});
+  return out}
+function entriesFor(date,boyId){
+  return due(date).filter(e=>state.cfg.boys[e.b].id===boyId).map(e=>({k:e.k,date:date,boyId:boyId,key:date+'_'+e.k+'_'+boyId}))}
+function cdef(k){const c=state.cfg;
+  if(T[k])return c.chores[k]?{name:T[k].name,pts:c.chores[k].pts,detail:T[k].detail(c)}:null;
+  const x=(c.custom||[]).find(y=>'x_'+y.id===k);if(!x)return null;
+  const ds=[1,2,3,4,5,6,0].filter(n=>x.days.indexOf(n)>=0);
+  return{name:x.name,pts:x.pts,detail:ds.length===7?'Every day':'Due '+ds.map(n=>DAYS[n].slice(0,3)).join(', ')}}
+const idx=id=>state.cfg.boys.findIndex(b=>b.id===id);
+const col=i=>'var(--c'+(i%4)+')';
+const statusOf=key=>state.comps[key]?state.comps[key].status:'todo';
+const isDone=e=>{const s=statusOf(e.key);return s==='done'||s==='approved'};
+function mk(e,status){const old=state.comps[e.key],full=cdef(e.k).pts,late=e.date<TODAY;
+  return{key:e.key,date:e.date,chore:e.k,boy:e.boyId,status:status,late:late,pts:old&&old.pts!=null?old.pts:(late?Math.ceil(full/2):full),at:Date.now()}}
+function weekPts(boyId,ws){let a=0,p=0;const we=addDays(ws,6);
+  Object.keys(state.comps).forEach(k=>{const c=state.comps[k];if(c.boy!==boyId||c.date<ws||c.date>we)return;
+    if(c.status==='approved')a+=c.pts||0;else if(c.status==='done')p+=c.pts||0});
+  return{a:a,p:p}}
+function streak(boyId){let n=0;
+  for(let k=0;k<35;k++){const es=entriesFor(addDays(TODAY,-k),boyId);if(!es.length)continue;
+    if(es.every(isDone))n++;else if(k>0)break}
+  return n}
+const queue=()=>Object.keys(state.comps).map(k=>state.comps[k]).filter(c=>c.status==='done'&&idx(c.boy)>=0&&cdef(c.chore)).sort((a,b)=>a.date<b.date?-1:1);
+
+/* ---------- storage: shared db when available, this device otherwise ---------- */
+function persistLocal(){ls('chore-board-v1',JSON.stringify({cfg:state.cfg,comps:state.comps}))}
+function goLocal(msg){state.mode='local';state.note=msg;
+  try{const j=JSON.parse(ls('chore-board-v1')||'null');if(j){state.cfg=j.cfg;state.comps=j.comps||{}}}catch(e){}
+  state.cfgReady=true;render()}
+async function saveCfg(cfg){
+  if(state.mode==='db')await state.db.ref('chores/config').set(cfg);
+  state.cfg=JSON.parse(JSON.stringify(cfg));state.cfgReady=true;
+  if(state.mode!=='db')persistLocal()}
+async function putComp(c){
+  const prev=state.comps[c.key];state.comps[c.key]=c;render();
+  try{if(state.mode==='db')await state.db.ref('chores/completions/'+c.key).set(c);else persistLocal()}
+  catch(err){if(prev)state.comps[c.key]=prev;else delete state.comps[c.key];render();toast(SAVEFAIL)}}
+async function delComp(key){
+  const prev=state.comps[key];delete state.comps[key];render();
+  try{if(state.mode==='db')await state.db.ref('chores/completions/'+key).remove();else persistLocal()}
+  catch(err){if(prev)state.comps[key]=prev;render();toast(SAVEFAIL)}}
+async function boot(){
+  render();
+  const ok=typeof firebase!=='undefined'&&FB_CONFIG.databaseURL&&!/PASTE/.test(FB_CONFIG.databaseURL);
+  if(!ok){goLocal('Shared storage is not set up yet, so this saves on this device only. See README.md.');return}
+  try{firebase.initializeApp(FB_CONFIG);state.db=firebase.database()}
+  catch(e){goLocal('Could not start shared storage. Changes save on this device only.');return}
+  state.mode='db';
+  const timer=setTimeout(()=>{if(state.mode==='db'&&!state.cfgReady)goLocal('Could not reach shared storage. Changes save on this device only.')},10000);
+  state.db.ref('chores/config').on('value',snap=>{
+    if(state.mode!=='db')return;clearTimeout(timer);
+    state.cfg=snap.val()||null;state.cfgReady=true;render()},()=>toast('Could not load the board.'));
+  state.db.ref('chores/completions').orderByChild('date').startAt(addDays(TODAY,-35)).on('value',snap=>{
+    if(state.mode!=='db')return;
+    const m={};snap.forEach(ch=>{const v=ch.val();if(v&&v.key)m[v.key]=v});state.comps=m;render()},()=>toast('Could not load chores.'))}
+
+/* ---------- actions ---------- */
+async function tap(e){
+  const st=statusOf(e.key),c=state.comps[e.key];
+  if(state.parent){if(st==='approved')await putComp(Object.assign({},c,{status:'done'}));else await putComp(mk(e,'approved'));return}
+  if(st==='approved'){toast('Already approved');return}
+  if(st==='done'){await delComp(e.key);return}
+  await putComp(mk(e,'done'))}
+const setStatus=(e,s)=>putComp(mk(e,s));
+async function hashPin(p){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('cb:'+p));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return'p:'+p}}
+function pinModal(){
+  const c=state.cfg;if(!c)return;if(!c.pin){pinCreate();return}
+  const inp=h('input',{type:'tel',inputmode:'numeric',autocomplete:'off',class:'pin',id:'pin-in','aria-label':'Parent PIN'});
+  const err=h('p',{class:'err'});
+  async function go(){if(await hashPin(inp.value)===c.pin){state.parent=true;closeModal();render()}else err.textContent='That PIN does not match.'}
+  modal('Parent PIN',[inp,err,h('div',{class:'btns'},btn('Cancel',closeModal),btn('Unlock',go,'pri'))]);
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')go()});inp.focus()}
+function pinCreate(){
+  const a=h('input',{type:'tel',inputmode:'numeric',autocomplete:'off',class:'pin',id:'pin-a','aria-label':'New PIN'});
+  const b=h('input',{type:'tel',inputmode:'numeric',autocomplete:'off',class:'pin',id:'pin-b','aria-label':'Repeat PIN',style:'margin-top:8px'});
+  const err=h('p',{class:'err'});
+  async function go(){
+    if(!/^\d{4,8}$/.test(a.value)){err.textContent='Use 4 to 8 digits.';return}
+    if(a.value!==b.value){err.textContent='The two PINs differ.';return}
+    try{await saveCfg(Object.assign({},state.cfg,{pin:await hashPin(a.value)}))}catch(e){err.textContent='Could not save the PIN. Check your connection.';return}
+    state.parent=true;closeModal();toast('Parent mode on');render()}
+  modal('Make a parent PIN',[h('p',{class:'d'},'Keeps the boys out of approvals and settings. It is a speed bump, not a lock.'),a,b,err,
+    h('div',{class:'btns'},btn('Cancel',closeModal),btn('Save PIN',go,'pri'))]);
+  a.focus()}
+
+/* ---------- views ---------- */
+function donut(parts,big,small,label){
+  const R=42,C=2*Math.PI*R;let off=0,arcs='';
+  parts.forEach(q=>{const len=Math.max(0,Math.min(1,q.v||0))*C;if(len<=0.01)return;
+    arcs+='<circle cx="60" cy="60" r="'+R+'" fill="none" stroke-width="16" style="stroke:'+q.color+';stroke-opacity:'+(q.op||1)+'" stroke-dasharray="'+len.toFixed(2)+' '+(C-len+1).toFixed(2)+'" stroke-dashoffset="'+(-off).toFixed(2)+'" transform="rotate(-90 60 60)"/>';
+    off+=len});
+  const t=document.createElement('template');
+  t.innerHTML='<svg viewBox="0 0 120 120" role="img" class="donut" aria-label="'+label+'"><circle cx="60" cy="60" r="'+R+'" fill="none" stroke-width="16" style="stroke:var(--soft)"/>'+arcs+'<text x="60" y="63" text-anchor="middle" class="dbig">'+big+'</text><text x="60" y="80" text-anchor="middle" class="dsmall">'+small+'</text></svg>';
+  return t.content.firstChild}
+const bar=(a,p)=>h('div',{class:'bar',role:'presentation'},h('i',{class:'a',style:'width:'+Math.min(100,a)+'%'}),h('i',{class:'p',style:'width:'+Math.max(0,Math.min(100-a,p))+'%'}));
+function row(e,i,showDate){
+  const c=state.cfg,t=cdef(e.k),st=statusOf(e.key),rec=state.comps[e.key];
+  const full=t.pts,late=e.date<TODAY;
+  const pts=rec&&rec.pts!=null?rec.pts:(late?Math.ceil(full/2):full);
+  const sub=st==='done'?'Done. Waiting for approval':st==='approved'?'Approved':st==='redo'?'Needs a redo':(showDate?shortDate(e.date)+'. Late chores earn half points':t.detail);
+  const label=t.name+', '+(st==='todo'?'not done':st==='done'?'done, waiting for approval':st==='approved'?'approved':'needs a redo');
+  return h('div',{class:'row '+st,style:'--c:'+col(i)},
+    h('button',{class:'check',type:'button','aria-label':label,onclick:()=>tap(e)},st==='approved'||st==='done'?icon():null),
+    h('div',{class:'grow'},h('div',{class:'t'},t.name),h('div',{class:'d'},sub)),
+    state.parent&&st==='done'?h('div',{class:'acts'},btn('Approve',()=>setStatus(e,'approved'),'sm pri'),btn('Redo',()=>setStatus(e,'redo'),'sm')):h('div',{class:'pts'},'+'+pts))}
+function boyView(b){
+  const i=idx(b.id),c=state.cfg,ws=weekStart(TODAY),st=weekPts(b.id,ws),s=streak(b.id);
+  const today=entriesFor(TODAY,b.id),fin=today.filter(isDone).length;
+  const open=[];for(let k=1;k<=3;k++)entriesFor(addDays(TODAY,-k),b.id).forEach(e=>{if(!isDone(e))open.push(e)});
+  const next=entriesFor(addDays(TODAY,1),b.id).map(e=>cdef(e.k).name);
+  const goalPct=c.goal?st.a/c.goal*100:0,pendPct=c.goal?st.p/c.goal*100:0;
+  const tApp=today.filter(e=>statusOf(e.key)==='approved').length,tDone=today.filter(e=>statusOf(e.key)==='done').length,tn=today.length||1,cl=col(i);
+  let wTot=0,wDone=0;
+  for(let k=0;k<7;k++){const dd=addDays(ws,k);if(dd>TODAY)break;const es=entriesFor(dd,b.id);wTot+=es.length;wDone+=es.filter(isDone).length}
+  const g=c.goal||1;
+  const fig=(svg,cap)=>h('figure',{class:'dn'},svg,h('figcaption',null,cap));
+  const dash=h('section',{class:'card',style:'--c:'+cl},
+    h('div',{class:'cardhead'},h('h2',null,b.name+"'s dashboard"),h('span',{class:'d'},'Streak: '+s+(s===1?' day':' days'))),
+    h('div',{class:'donuts'},
+      fig(donut([{v:tApp/tn,color:cl},{v:tDone/tn,color:cl,op:.4}],fin+'/'+today.length,'chores','Today: '+fin+' of '+today.length+' chores done'),'Today'),
+      fig(donut([{v:st.a/g,color:cl},{v:st.p/g,color:cl,op:.4}],st.a,'of '+c.goal+' pts','Week points: '+st.a+' of '+c.goal),'Weekly goal'),
+      fig(donut([{v:wDone/(wTot||1),color:cl}],wDone+'/'+wTot,'chores','Week chores: '+wDone+' of '+wTot+' done so far'),'This week')),
+    h('p',{class:'d legend'},'Solid means approved. Faded means done and waiting for approval.'));
+  return [
+    dash,
+    h('section',{class:'card',style:'--c:'+col(i)},
+      h('div',{class:'cardhead'},h('h2',null,'Today'),h('span',{class:'d'},niceDate(TODAY))),
+      today.length?h('div',{class:'sum'},h('strong',null,fin+' of '+today.length+' done'),bar(fin/today.length*100,0)):h('p',{class:'d'},'Nothing due today.'),
+      today.map(e=>row(e,i))),
+    open.length?h('section',{class:'card',style:'--c:'+col(i)},h('div',{class:'cardhead'},h('h2',null,'Still open from earlier')),open.map(e=>row(e,i,true))):null,
+    next.length?h('p',{class:'d'},'Tomorrow: '+next.join(', ')):null,
+    h('section',{class:'card',style:'--c:'+col(i)},
+      h('div',{class:'cardhead'},h('h2',null,'This week'),h('span',{class:'d'},'Streak: '+s+(s===1?' day':' days'))),
+      h('div',{class:'stat'},h('span',{class:'big'},st.a),h('span',{class:'d'},'of '+c.goal+' points'+(st.p?' (+'+st.p+' waiting for approval)':''))),
+      bar(goalPct,pendPct),
+      h('p',{class:'reward'},st.a>=c.goal?h('b',null,'Reward unlocked: '+c.reward):'Hit '+c.goal+' points for: '+c.reward))]}
+function boardView(){
+  const c=state.cfg,ws=weekStart(TODAY),pws=addDays(ws,-7),q=state.parent?queue():[];
+  const out=[];
+  if(state.parent&&q.length){
+    out.push(h('section',{class:'card'},
+      h('div',{class:'cardhead'},h('h2',null,'Waiting for approval'),btn('Approve all',async()=>{await Promise.all(q.map(x=>putComp(Object.assign({},x,{status:'approved',at:Date.now()}))))},'sm pri')),
+      q.map(x=>{const i=idx(x.boy),e={k:x.chore,date:x.date,boyId:x.boy,key:x.key};
+        return h('div',{class:'row',style:'--c:'+col(i)},
+          h('div',{class:'grow'},h('div',{class:'t'},c.boys[i].name+': '+cdef(x.chore).name),h('div',{class:'d'},shortDate(x.date)+(x.late?' (late)':''))),
+          h('div',{class:'acts'},btn('Approve',()=>setStatus(e,'approved'),'sm pri'),btn('Redo',()=>setStatus(e,'redo'),'sm')))})))}
+  out.push(h('section',{class:'card'},
+    h('div',{class:'cardhead'},h('h2',null,'This week'),h('span',{class:'d'},'Goal '+c.goal+' points')),
+    c.boys.map((b,i)=>{const w=weekPts(b.id,ws),s=streak(b.id);
+      return h('div',{class:'person',style:'--c:'+col(i)},
+        h('div',{class:'stat'},h('strong',null,b.name),h('span',null,h('span',{class:'big'},w.a),h('span',{class:'d'},' pts'+(w.p?' (+'+w.p+' pending)':'')))),
+        bar(c.goal?w.a/c.goal*100:0,c.goal?w.p/c.goal*100:0),
+        h('div',{class:'d',style:'margin-top:6px'},(w.a>=c.goal?'Reward unlocked. ':'')+'Streak: '+s+(s===1?' day':' days')))}),
+    h('p',{class:'reward'},'Reward: '+c.reward)));
+  const last=c.boys.map(b=>({n:b.name,w:weekPts(b.id,pws).a}));
+  if(last.some(x=>x.w>0))out.push(h('p',{class:'d'},'Last week: '+last.map(x=>x.n+' '+x.w).join(', ')));
+  return out}
+function daySelect(id,val,onch){
+  return h('select',{id:id,onchange:e=>onch(Number(e.target.value))},DAYS.map((d,i)=>h('option',{value:i,selected:i===val},d)))}
+function settingsView(isSetup){
+  const d=state.draft||(state.draft=JSON.parse(JSON.stringify(state.cfg||defaultCfg())));
+  const people=h('div',null,d.boys.map((b,i)=>h('div',{class:'inline'},
+    h('input',{type:'text',id:'name-'+i,value:b.name,placeholder:'Name',maxlength:'20','aria-label':'Person '+(i+1)+' name',oninput:e=>{b.name=e.target.value}}),
+    d.boys.length>1?btn('Remove',()=>{d.boys.splice(i,1);render()},'sm danger'):null)),
+    d.boys.length<4?btn('Add a person',()=>{let n=1;while(d.boys.some(x=>x.id==='b'+n))n++;d.boys.push({id:'b'+n,name:''});render()},'sm'):null);
+  const chores=Object.keys(T).map(k=>h('div',{class:'crow'},
+    h('input',{type:'checkbox',id:'on-'+k,checked:d.chores[k].on,'aria-label':'Include '+T[k].name,onchange:e=>{d.chores[k].on=e.target.checked}}),
+    h('label',{for:'on-'+k,class:'grow'},T[k].label),
+    h('input',{type:'number',min:'0',max:'20',id:'pts-'+k,value:d.chores[k].pts,'aria-label':T[k].name+' points',oninput:e=>{d.chores[k].pts=Math.max(0,Math.min(20,Number(e.target.value)||0))}})));
+  d.custom=d.custom||[];
+  const DORD=[1,2,3,4,5,6,0];
+  const custom=h('div',null,d.custom.map((x,i)=>h('div',{class:'cust'},
+    h('div',{class:'inline'},
+      h('input',{type:'text',id:'cn-'+i,value:x.name,placeholder:'Chore name',maxlength:'40','aria-label':'Chore name',oninput:e=>{x.name=e.target.value}}),
+      h('input',{type:'number',min:'0',max:'20',id:'cp-'+i,value:x.pts,'aria-label':'Points',style:'width:76px',oninput:e=>{x.pts=Math.max(0,Math.min(20,Number(e.target.value)||0))}})),
+    h('div',{class:'days'},DORD.map(n=>h('label',{class:'day'},h('input',{type:'checkbox',checked:x.days.indexOf(n)>=0,onchange:e=>{const st=new Set(x.days);if(e.target.checked)st.add(n);else st.delete(n);x.days=Array.from(st)}}),DAYS[n].slice(0,3)))),
+    h('div',{class:'inline'},
+      h('select',{id:'cw-'+i,'aria-label':'Who does it',onchange:e=>{x.who=e.target.value}},
+        h('option',{value:'each',selected:x.who==='each'},'Each person'),
+        h('option',{value:'rotate',selected:x.who==='rotate'},'Take turns'),
+        d.boys.map(b=>h('option',{value:b.id,selected:x.who===b.id},b.name||b.id))),
+      btn('Remove',()=>{d.custom.splice(i,1);render()},'sm danger')))),
+    btn('Add a chore',()=>{let n=1;while(d.custom.some(x=>x.id==='c'+n))n++;d.custom.push({id:'c'+n,name:'',pts:3,days:[6],who:'rotate'});render()},'sm'));
+  const quick=SUGG.filter(g=>!d.custom.some(x=>x.name===g.name));
+  const quickEl=quick.length?h('div',{class:'quick'},h('div',{class:'d'},'Quick add: tap one, then adjust its days and points'),
+    h('div',{class:'chips'},quick.map(g=>h('button',{type:'button',class:'btn sm',onclick:()=>{let n=1;while(d.custom.some(x=>x.id==='c'+n))n++;d.custom.push({id:'c'+n,name:g.name,pts:g.pts,days:g.days.slice(),who:g.who});render()}},'+ '+g.name+' ('+g.pts+')')))):null;
+  return h('section',{class:'card'},
+    h('h2',{style:'margin-bottom:12px'},isSetup?'Set up the board':'Settings'),
+    isSetup?h('p',{class:'d'},'Add each person, pick the trash day, and start. You can change all of this later.'):null,
+    h('div',{class:'field'},h('span',{class:'lbl'},'Who does chores?'),people),
+    h('div',{class:'field'},h('label',{for:'pickup'},'Trash pickup day'),daySelect('pickup',d.pickupDay,v=>{d.pickupDay=v})),
+    h('div',{class:'field'},h('label',{for:'laundry'},'First laundry day (the next person gets the next day)'),daySelect('laundry',d.laundryDay,v=>{d.laundryDay=v})),
+    h('div',{class:'field'},h('label',{for:'goal'},'Weekly goal in points'),h('input',{type:'number',id:'goal',min:'1',max:'200',value:d.goal,oninput:e=>{d.goal=Math.max(1,Number(e.target.value)||1)}})),
+    h('div',{class:'field'},h('label',{for:'reward'},'Reward for hitting the goal'),h('input',{type:'text',id:'reward',value:d.reward,maxlength:'60',oninput:e=>{d.reward=e.target.value}})),
+    h('div',{class:'field'},h('span',{class:'lbl'},'Chores and points'),chores),
+    h('div',{class:'field'},h('span',{class:'lbl'},'Your own chores'),custom,quickEl),
+    h('div',{class:'btns'},
+      !isSetup&&state.cfg.pin?btn('Change PIN',()=>{pinCreate()}):null,
+      btn(isSetup?'Start the board':'Save settings',()=>saveSettings(isSetup),'pri')))}
+async function saveSettings(isSetup){
+  const d=state.draft;d.boys.forEach(b=>{b.name=b.name.trim()});
+  if(d.boys.some(b=>!b.name)){toast('Give everyone a name.');return}
+  d.custom=d.custom||[];d.custom.forEach(x=>{x.name=(x.name||'').trim()});
+  if(d.custom.some(x=>!x.name)){toast('Give each new chore a name.');return}
+  if(d.custom.some(x=>!x.days||!x.days.length)){toast('Pick at least one day for each new chore.');return}
+  try{await saveCfg(d)}catch(e){toast(isSetup?'Could not save. Check your connection and try again.':'Could not save. Check your connection and try again.');return}
+  state.draft=null;
+  if(isSetup){state.tab=state.cfg.boys[0].id;render();pinCreate()}else{state.tab='board';toast('Saved');render()}}
+
+/* ---------- shell ---------- */
+function header(){
+  return h('header',{class:'top'},h('div',null,h('h1',null,'Chore board'),h('div',{class:'d'},niceDate(TODAY))),
+    state.cfg?h('button',{type:'button',class:'btn sm'+(state.parent?' pri':''),onclick:()=>{if(state.parent){state.parent=false;if(state.tab==='settings')state.tab='board';render()}else pinModal()}},state.parent?'Parent mode on':'Parent'):null)}
+function tabs(){
+  const c=state.cfg,pend=state.parent?queue().length:0;
+  const list=c.boys.map((b,i)=>({id:b.id,label:b.name,i:i}));
+  list.push({id:'board',label:'Board'+(pend?' ('+pend+')':'')});
+  if(state.parent)list.push({id:'settings',label:'Settings'});
+  if(!list.some(t=>t.id===state.tab)){const last=ls('cb-boy');state.tab=c.boys.some(b=>b.id===last)?last:c.boys[0].id}
+  return h('nav',{class:'tabs',role:'tablist'},list.map(t=>h('button',{type:'button',class:'tab'+(t.id==='board'?' board':''),role:'tab','aria-selected':String(state.tab===t.id),style:t.i!=null?'--c:'+col(t.i):null,
+    onclick:()=>{state.tab=t.id;ls('cb-tab',t.id);if(t.i!=null)ls('cb-boy',t.id);state.draft=null;render()}},t.label)))}
+function render(){
+  const app=$('#app'),ae=document.activeElement;
+  if(state.tab==='settings'&&ae&&app.contains(ae)&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))return;
+  const kids=[header()];
+  if(state.note)kids.push(h('p',{class:'note'},state.note));
+  if(!state.cfgReady)kids.push(h('div',{class:'card'},h('p',null,'Loading the board…')));
+  else if(!state.cfg)kids.push(settingsView(true));
+  else{
+    kids.push(tabs());
+    const b=state.cfg.boys.find(x=>x.id===state.tab);
+    if(b)kids.push(boyView(b));else if(state.tab==='board')kids.push(boardView());else if(state.tab==='settings'&&state.parent)kids.push(settingsView(false))}
+  app.replaceChildren(...kids.flat().filter(Boolean))}
+setInterval(()=>{const t=ymd(new Date());if(t!==TODAY){TODAY=t;render()}},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){const t=ymd(new Date());if(t!==TODAY){TODAY=t;render()}}});
+boot();
+})();
+</script>
+</body>
+</html>
